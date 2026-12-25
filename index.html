@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Employee Manager — Live Demo</title>
+<style>
+:root{--bg:#f5f4f1;--card:#fff;--ink:#1b1d24;--mute:#5f6572;--line:#dbd9d2;--accent:#b45309;--danger:#dc2626}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 48px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{margin:0;font-size:1.7rem}
+.sub{margin:4px 0 0;color:var(--mute);font-size:.92rem}
+.nav{display:flex;gap:8px;flex-wrap:wrap}
+.nav a,.btn{display:inline-flex;align-items:center;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:600;font-size:.9rem;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--danger);border-color:#fecaca;padding:5px 10px;font-size:.82rem}
+.note{background:#fef3c7;border:1px solid #fcd34d;color:#78350f;padding:10px 14px;border-radius:10px;font-size:.88rem;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-size:1.4rem}
+.stat span{color:var(--mute);font-size:.82rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.form-grid{display:grid;grid-template-columns:2fr 1.5fr 1fr auto;gap:10px}
+@media(max-width:680px){.form-grid{grid-template-columns:1fr}}
+input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+.err{color:var(--danger);font-size:.88rem;margin-top:8px;min-height:1.2em}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.bar input{flex:1;min-width:200px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:.92rem}
+th{background:#f3f1ec;color:var(--mute);font-size:.82rem;text-transform:uppercase}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.empty{text-align:center;color:var(--mute);padding:28px 12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Employee Manager</h1>
+      <p class="sub">Add, search and delete employee records with live salary report and CSV export.</p>
+    </div>
+    <div class="nav">
+      <a href="https://paras110093-sketch.github.io/Portfolio/">← Portfolio</a>
+      <a href="https://github.com/paras110093-sketch/java-employee-manager" target="_blank" rel="noopener">GitHub Source (Java)</a>
+    </div>
+  </div>
+  <div class="note">Interactive browser demo replicating <code>EmployeeManager.java</code> (records, validation, salary report, <code>employees.csv</code>). Stored locally in your browser. Run the Java console version locally with <code>javac EmployeeManager.java &amp;&amp; java EmployeeManager</code>.</div>
+  <div class="stats">
+    <div class="stat"><b id="sCount">0</b><span>Total Employees</span></div>
+    <div class="stat"><b id="sTotal">0.00</b><span>Total Salary</span></div>
+    <div class="stat"><b id="sAvg">0.00</b><span>Average Salary</span></div>
+    <div class="stat"><b id="sHigh">0.00</b><span>Highest Salary</span></div>
+  </div>
+  <div class="card">
+    <form id="addForm">
+      <div class="form-grid">
+        <input id="name" placeholder="Employee name" required>
+        <input id="dept" placeholder="Department" required>
+        <input id="salary" type="number" step="0.01" min="0" placeholder="Salary" required>
+        <button class="btn primary" type="submit">Add Employee</button>
+      </div>
+      <div class="err" id="err"></div>
+    </form>
+  </div>
+  <div class="bar">
+    <input id="q" placeholder="Search by name or department...">
+    <button class="btn" type="button" id="exportBtn">Export CSV</button>
+  </div>
+  <div class="card table-wrap" style="padding:0">
+    <table>
+      <thead><tr><th>ID</th><th>Name</th><th>Department</th><th class="num">Salary</th><th></th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const KEY = "java_employee_manager_v1";
+const esc = s => String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+let list = JSON.parse(localStorage.getItem(KEY) || "[]");
+function save(){ localStorage.setItem(KEY, JSON.stringify(list)); }
+function nextId(){ return list.reduce((m, e) => Math.max(m, Number(e.id)||0), 0) + 1; }
+
+function render(){
+  const total = list.reduce((s, e) => s + Number(e.salary), 0);
+  const high = list.reduce((m, e) => Math.max(m, Number(e.salary)), 0);
+  document.getElementById("sCount").textContent = list.length;
+  document.getElementById("sTotal").textContent = total.toFixed(2);
+  document.getElementById("sAvg").textContent = (list.length ? total/list.length : 0).toFixed(2);
+  document.getElementById("sHigh").textContent = high.toFixed(2);
+
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const rows = list.filter(e => !q || e.name.toLowerCase().includes(q) || e.department.toLowerCase().includes(q));
+  const tbody = document.getElementById("tbody");
+  if(!rows.length){
+    tbody.innerHTML = `<tr><td colspan="5" class="empty">No employees found. Add an employee above.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(e => `<tr>
+    <td>${esc(e.id)}</td><td>${esc(e.name)}</td><td>${esc(e.department)}</td>
+    <td class="num">${Number(e.salary).toFixed(2)}</td>
+    <td style="text-align:right"><button class="btn danger" data-del="${esc(e.id)}">Delete</button></td>
+  </tr>`).join("");
+  tbody.querySelectorAll("[data-del]").forEach(btn => btn.onclick = () => {
+    list = list.filter(e => String(e.id) !== btn.dataset.del); save(); render();
+  });
+}
+
+document.getElementById("addForm").onsubmit = e => {
+  e.preventDefault();
+  const err = document.getElementById("err"); err.textContent = "";
+  const name = document.getElementById("name").value.trim().replace(/,/g, " ");
+  const department = document.getElementById("dept").value.trim().replace(/,/g, " ");
+  const salary = Number(document.getElementById("salary").value);
+  if(!name || !department || Number.isNaN(salary) || salary < 0){
+    err.textContent = "Please enter valid details."; return;
+  }
+  list.push({ id: nextId(), name, department, salary });
+  save(); e.target.reset(); render();
+};
+document.getElementById("q").oninput = render;
+document.getElementById("exportBtn").onclick = () => {
+  const lines = list.map(e => `${e.id},${e.name},${e.department},${e.salary}`);
+  const blob = new Blob([lines.join("\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "employees.csv"; a.click(); URL.revokeObjectURL(a.href);
+};
+render();
+</script>
+</body>
+</html>
